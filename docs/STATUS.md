@@ -1,6 +1,6 @@
 # TapScore: project status
 
-_Last updated: 2026-12-13 · branch `feat/panama-hardening` (committed, not pushed) · Expo SDK 58_
+_Last updated: 2026-12-13 · branch `feat/panama-hardening` (merged into `master`, no remote yet) · Expo SDK 58_
 
 ## What TapScore is
 A one-tap drink logger built mobile-first and offline-first. Every log goes to local SQLite
@@ -9,7 +9,7 @@ up**, never by drink count.
 
 ## Current state
 
-### Done on `feat/panama-hardening` (committed, not pushed)
+### Done on `feat/panama-hardening` (merged into `master`, no remote yet)
 - **Panama-first market.** PA is the default country and currency (USD); MX/CO/CZ/ES/US/UK stay selectable.
   The PA presets are Nacional, Importada and Sin alcohol.
 - **Review blockers fixed.** Money parsing (`parseMoneyInput`), a local-date age gate with a
