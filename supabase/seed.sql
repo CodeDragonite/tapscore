@@ -1,0 +1,2 @@
+-- The seed squad is created explicitly with `npm run db:seed` so it can use
+-- the same authenticated RPCs as real anonymous clients.

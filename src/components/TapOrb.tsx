@@ -33,7 +33,7 @@ export function TapOrb({ label, delta, count, onTap, disabled }: Props) {
     setBadgeText(delta);
     if (reduced) {
       badge.setValue(1);
-      Animated.timing(badge, { toValue: 0, duration: 600, delay: 400, useNativeDriver: true }).start();
+      Animated.timing(badge, { toValue: 0, duration: 450, delay: 400, useNativeDriver: true }).start();
       return;
     }
     fill.setValue(0);
@@ -44,13 +44,13 @@ export function TapOrb({ label, delta, count, onTap, disabled }: Props) {
         Animated.timing(fill, { toValue: 1, duration: 180, easing: Easing.out(Easing.quad), useNativeDriver: true }),
         Animated.timing(fill, { toValue: 0, duration: 520, easing: Easing.in(Easing.quad), useNativeDriver: true }),
       ]),
-      Animated.timing(ring, { toValue: 1, duration: 650, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
-      Animated.timing(badge, { toValue: 1, duration: 750, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
+      Animated.timing(ring, { toValue: 1, duration: 450, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
+      Animated.timing(badge, { toValue: 1, duration: 450, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
     ]).start();
   };
 
   const scale = press.interpolate({ inputRange: [0, 1], outputRange: [1, 0.94] });
-  const surge = fill.interpolate({ inputRange: [0, 1], outputRange: [SIZE * 0.45, SIZE * 0.1] });
+  const surge = fill.interpolate({ inputRange: [0, 1], outputRange: [SIZE * 0.15, SIZE * 0.02] });
   const ringScale = ring.interpolate({ inputRange: [0, 1], outputRange: [1, 1.7] });
   const ringOpacity = ring.interpolate({ inputRange: [0, 0.1, 1], outputRange: [0, 0.7, 0] });
   const badgeY = badge.interpolate({ inputRange: [0, 1], outputRange: [0, -70] });

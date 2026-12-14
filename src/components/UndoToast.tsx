@@ -12,7 +12,10 @@ export function UndoToast({ message, onUndo, onHide, token }: Props) {
     if (!message) return;
     Animated.timing(y, { toValue: 0, duration: 160, useNativeDriver: true }).start();
     const t = setTimeout(() => {
-      Animated.timing(y, { toValue: 120, duration: 160, useNativeDriver: true }).start(onHide);
+      // Only hide when the slide-out actually finished: a new tap interrupts it
+      // (finished = false) and must keep the fresh toast on screen.
+      Animated.timing(y, { toValue: 120, duration: 160, useNativeDriver: true })
+        .start(({ finished }) => { if (finished) onHide(); });
     }, UNDO_WINDOW_MS);
     return () => clearTimeout(t);
   }, [message, token, y, onHide]);

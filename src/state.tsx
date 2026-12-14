@@ -4,10 +4,10 @@ import {
   getSetting, listPresets, seedPresetsIfEmpty, setSetting, today, totalsForDay, totalsForWeek,
   outboxCount, type Totals,
 } from './data/db';
-import type { Preset } from './data/types';
+import type { DrinkLog, Preset } from './data/types';
 import { syncNow } from './data/sync';
-import { onNightLog } from './nightMode';
-import type { CurrencyCode } from './domain';
+import { onNightLog, resumeNightMode } from './nightMode';
+import { CURRENCIES, currencyForCountry, type CurrencyCode } from './domain';
 
 export interface Settings {
   onboarded: boolean;
@@ -31,13 +31,16 @@ interface AppCtx {
   weekTotals: Totals;
   pendingSync: number;
   online: boolean;
+  syncStatus: 'signed out' | null;
   refresh: () => Promise<void>;
+  /** Apply a just-written (+1) or just-undone (-1) log to the totals at once, before the DB re-read. */
+  applyLog: (log: DrinkLog, sign: 1 | -1) => void;
   updateSetting: <K extends keyof Settings>(key: K, value: Settings[K]) => Promise<void>;
 }
 
 const ZERO: Totals = { drinks: 0, alcoholic: 0, usdCents: 0 };
 const DEFAULTS: Settings = {
-  onboarded: false, country: 'MX', displayCurrency: 'USD', incognito: false,
+  onboarded: false, country: 'PA', displayCurrency: currencyForCountry('PA'), incognito: false,
   nightMode: false, dailyLimitUsdCents: null, alias: '',
 };
 
@@ -53,7 +56,10 @@ async function loadSettings(): Promise<Settings> {
   const get = (k: keyof Settings) => getSetting(KEYS[k]);
   s.onboarded = (await get('onboarded')) === '1';
   s.country = (await get('country')) ?? DEFAULTS.country;
-  s.displayCurrency = ((await get('displayCurrency')) as CurrencyCode) ?? DEFAULTS.displayCurrency;
+  const savedCurrency = await get('displayCurrency');
+  s.displayCurrency = CURRENCIES.includes(savedCurrency as CurrencyCode)
+    ? savedCurrency as CurrencyCode
+    : currencyForCountry(s.country);
   s.incognito = (await get('incognito')) === '1';
   s.nightMode = (await get('nightMode')) === '1';
   const lim = await get('dailyLimitUsdCents');
@@ -68,6 +74,17 @@ function encode(v: unknown): string {
   return String(v);
 }
 
+const sameTotals = (a: Totals, b: Totals) =>
+  a.drinks === b.drinks && a.alcoholic === b.alcoholic && a.usdCents === b.usdCents;
+
+const samePresets = (a: Preset[], b: Preset[]) =>
+  a.length === b.length && a.every((x, i) => {
+    const y = b[i];
+    return x.id === y.id && x.name === y.name && x.brandId === y.brandId && x.format === y.format
+      && x.priceMinor === y.priceMinor && x.currency === y.currency && x.venueName === y.venueName
+      && x.isAlcoholFree === y.isAlcoholFree && x.sortOrder === y.sortOrder;
+  });
+
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
   const [settings, setSettings] = useState<Settings>(DEFAULTS);
@@ -78,26 +95,40 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [weekTotals, setWeek] = useState<Totals>(ZERO);
   const [pendingSync, setPending] = useState(0);
   const [online, setOnline] = useState(true);
+  const [syncStatus, setSyncStatus] = useState<'signed out' | null>(null);
 
   const refresh = useCallback(async () => {
     const dw = today(); // recompute: the 05:00 cutoff may have passed while open
-    setDayWeek(dw);
+    // Keep the same object when nothing changed, so a refresh doesn't re-render every consumer.
+    setDayWeek((cur) => (cur.day === dw.day && cur.week === dw.week ? cur : dw));
     const [p, t, w, n, lastId] = await Promise.all([
       listPresets(), totalsForDay(dw.day), totalsForWeek(dw.week), outboxCount(), getSetting('last_preset_id'),
     ]);
-    setPresets(p);
-    setToday(t);
-    setWeek(w);
+    setPresets((cur) => (samePresets(cur, p) ? cur : p));
+    setToday((cur) => (sameTotals(cur, t) ? cur : t));
+    setWeek((cur) => (sameTotals(cur, w) ? cur : w));
     setPending(n);
     setSelected((cur) => (cur && p.some((x) => x.id === cur) ? cur : lastId && p.some((x) => x.id === lastId) ? lastId : p[0]?.id ?? null));
   }, []);
+
+  const applyLog = useCallback((log: DrinkLog, sign: 1 | -1) => {
+    const bump = (cur: Totals): Totals => ({
+      drinks: cur.drinks + sign * log.quantityConsumed,
+      alcoholic: cur.alcoholic + (log.isAlcoholFree ? 0 : sign * log.quantityConsumed),
+      usdCents: cur.usdCents + sign * log.usdCents,
+    });
+    if (log.businessDay === day) setToday(bump);
+    if (log.weekKey === week) setWeek(bump);
+  }, [day, week]);
 
   const trySync = useCallback(async () => {
     try {
       await syncNow();
       setOnline(true);
-    } catch {
+      setSyncStatus(null);
+    } catch (error) {
       setOnline(false); // offline or backend down: logs stay safe in the outbox
+      setSyncStatus(error instanceof Error && error.message === 'signed out' ? 'signed out' : null);
     }
     setPending(await outboxCount());
   }, []);
@@ -107,7 +138,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     (async () => {
       try {
         const s = await loadSettings();
-        if (s.onboarded) await seedPresetsIfEmpty(s.displayCurrency);
+        if (s.onboarded) await seedPresetsIfEmpty(s.country, s.displayCurrency);
+        if (s.nightMode) s.nightMode = await resumeNightMode().catch(() => false);
         if (!alive) return;
         setSettings(s);
         await refresh();
@@ -134,16 +166,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setSettings((s) => ({ ...s, [key]: value }));
     if (key === 'onboarded' && value) {
       const cur = (await getSetting('display_currency')) as CurrencyCode | null;
-      await seedPresetsIfEmpty(cur ?? 'USD');
+      const country = (await getSetting('country')) ?? DEFAULTS.country;
+      await seedPresetsIfEmpty(country, cur ?? DEFAULTS.displayCurrency);
       await refresh();
+      syncNow().catch(() => {});
     }
   }, [refresh]);
 
   const value = useMemo<AppCtx>(() => ({
     ready, settings, presets, selectedPresetId, selectPreset: setSelected, day, week,
-    todayTotals, weekTotals, pendingSync, online, refresh: async () => { await refresh(); trySync(); },
-    updateSetting,
-  }), [ready, settings, presets, selectedPresetId, day, week, todayTotals, weekTotals, pendingSync, online, refresh, trySync, updateSetting]);
+    todayTotals, weekTotals, pendingSync, online, syncStatus, refresh: async () => { await refresh(); trySync(); },
+    applyLog, updateSetting,
+  }), [ready, settings, presets, selectedPresetId, day, week, todayTotals, weekTotals, pendingSync, online, syncStatus, refresh, trySync, applyLog, updateSetting]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

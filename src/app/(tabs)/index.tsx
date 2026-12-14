@@ -4,9 +4,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { useApp } from '../../state';
 import { addLog, undoLog } from '../../data/db';
-import { syncNow } from '../../data/sync';
-import type { Preset } from '../../data/types';
-import { CURRENCIES, formatMoney, fromUsdCents, shouldNudge, splitRound } from '../../domain';
+import { syncEnabled } from '../../data/sync';
+import type { DrinkLog, Preset } from '../../data/types';
+import { currencyForCountry, formatMoney, fromUsdCents, shouldNudge, splitRound } from '../../domain';
 import { startNightMode, stopNightMode } from '../../nightMode';
 import { TapOrb } from '../../components/TapOrb';
 import { PresetStrip } from '../../components/PresetStrip';
@@ -15,6 +15,7 @@ import { LogsSheet } from '../../components/LogsSheet';
 import { PresetEditor } from '../../components/PresetEditor';
 import { BrandMark } from '../../components/BrandMark';
 import { colors, nums } from '../../theme';
+import { deviceLocale } from '../../locale';
 
 /** Foreground timestamp → latency of the first tap after opening (the <3s hypothesis metric). */
 let foregroundAt = Date.now();
@@ -29,11 +30,13 @@ AppState.addEventListener('change', (s) => {
 export default function TapScreen() {
   const insets = useSafeAreaInsets();
   const app = useApp();
-  const { settings, presets, selectedPresetId, todayTotals, refresh, updateSetting } = app;
+  const { settings, presets, selectedPresetId, todayTotals, refresh, applyLog, updateSetting } = app;
+  const locale = deviceLocale();
+  const countryCurrency = currencyForCountry(settings.country);
   const preset = presets.find((p) => p.id === selectedPresetId) ?? presets[0] ?? null;
 
   const [round, setRound] = useState(1);
-  const [toast, setToast] = useState<{ id: string; msg: string } | null>(null);
+  const [toast, setToast] = useState<{ log: DrinkLog; msg: string } | null>(null);
   const [toastToken, setToastToken] = useState(0);
   const [logsOpen, setLogsOpen] = useState(false);
   const [editor, setEditor] = useState<{ open: boolean; preset: Preset | null; copyFrom: Preset | null }>({ open: false, preset: null, copyFrom: null });
@@ -50,8 +53,8 @@ export default function TapScreen() {
   const delta = useMemo(() => {
     if (!preset) return '+1';
     const { totalPaidMinor } = splitRound(preset.priceMinor, round);
-    return `+1 · ${formatMoney(totalPaidMinor, preset.currency)}`;
-  }, [preset, round]);
+    return `+1 · ${formatMoney(totalPaidMinor, preset.currency, locale, countryCurrency)}`;
+  }, [preset, round, locale, countryCurrency]);
 
   const tap = useCallback(async () => {
     if (!preset || busy.current) return;
@@ -61,30 +64,27 @@ export default function TapScreen() {
     measuredThisForeground = true;
     try {
       const log = await addLog({ preset, roundSize: round, isPrivate: settings.incognito, surface: 'orb', latencyMs });
-      setToast({ id: log.id, msg: `${preset.name}${round > 1 ? ` · round ×${round}` : ''} logged` });
+      // One batched update: totals, toast and round all change together, from the row just written.
+      applyLog(log, 1);
+      setToast({ log, msg: `${preset.name}${round > 1 ? ` · round ×${round}` : ''} logged` });
       setToastToken((t) => t + 1);
       setRound(1); // a round is a one-off
-      await refresh();
-      syncNow().catch(() => {});
     } finally {
       busy.current = false;
     }
-  }, [preset, round, settings.incognito, refresh]);
+    refresh().catch(() => {}); // reconciles with SQLite (same numbers) and kicks a sync when the backend is on
+  }, [preset, round, settings.incognito, applyLog, refresh]);
 
   const undo = useCallback(async () => {
     if (!toast) return;
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
-    await undoLog(toast.id);
+    await undoLog(toast.log.id);
+    applyLog(toast.log, -1);
     setToast(null);
     await refresh();
-  }, [toast, refresh]);
+  }, [toast, applyLog, refresh]);
 
   const hideToast = useCallback(() => setToast(null), []);
-
-  const cycleCurrency = () => {
-    const i = CURRENCIES.indexOf(cur);
-    updateSetting('displayCurrency', CURRENCIES[(i + 1) % CURRENCIES.length]);
-  };
 
   const toggleNight = async (on: boolean) => {
     if (on) {
@@ -104,21 +104,21 @@ export default function TapScreen() {
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top + 8 }]}>
-      {/* Header: today's count + spend, currency switcher, logs trigger */}
+      {/* Header: today's count + spend, logs trigger */}
       <View style={styles.header}>
         <BrandMark size={34} />
         <View style={styles.stat}>
           <Text style={[styles.statValue, nums]}>{todayTotals.drinks}</Text>
           <Text style={styles.statLabel}>tonight</Text>
         </View>
-        <Pressable onPress={cycleCurrency} style={styles.stat} accessibilityHint="Switch display currency">
-          <Text style={[styles.statValue, nums, { color: spendColor }]} numberOfLines={1}>{formatMoney(spentDisplay, cur)}</Text>
-          <Text style={styles.statLabel}>spent · {cur} ⇄</Text>
-        </Pressable>
+        <View style={styles.stat}>
+          <Text style={[styles.statValue, nums, { color: spendColor }]} numberOfLines={1}>{formatMoney(spentDisplay, cur, locale, countryCurrency)}</Text>
+          <Text style={styles.statLabel}>spent · {cur}</Text>
+        </View>
         <View style={{ flex: 1 }} />
-        <View style={[styles.dot, { backgroundColor: app.online ? colors.emerald : colors.amber }]} />
+        {syncEnabled() ? <View style={[styles.dot, { backgroundColor: app.online ? colors.emerald : colors.amber }]} /> : null}
         <Pressable onPress={() => setLogsOpen(true)} style={styles.logsBtn} accessibilityRole="button">
-          <Text style={styles.logsText}>Logs{app.pendingSync > 0 ? ` · ${app.pendingSync}↑` : ''}</Text>
+          <Text style={styles.logsText}>Logs{syncEnabled() && app.pendingSync > 0 ? ` · ${app.pendingSync}↑` : ''}</Text>
         </Pressable>
       </View>
 
@@ -166,6 +166,7 @@ export default function TapScreen() {
         <PresetStrip
           presets={presets}
           selectedId={preset?.id ?? null}
+          countryCurrency={countryCurrency}
           onSelect={app.selectPreset}
           onEdit={(p) => setEditor({ open: true, preset: p, copyFrom: null })}
           onAdd={() => setEditor({ open: true, preset: null, copyFrom: null })}
@@ -173,12 +174,12 @@ export default function TapScreen() {
         <View style={styles.toggles}>
           <View style={styles.toggle}>
             <Text style={styles.toggleText}>Incognito</Text>
-            <Switch value={settings.incognito} onValueChange={(v) => updateSetting('incognito', v)} trackColor={{ true: colors.amber }} />
+            <Switch value={settings.incognito} onValueChange={(v) => updateSetting('incognito', v)} trackColor={{ false: colors.surfaceHi, true: colors.amber }} thumbColor={settings.incognito ? colors.text : colors.muted} />
           </View>
           {Platform.OS === 'android' ? (
             <View style={styles.toggle}>
               <Text style={styles.toggleText}>Night Mode</Text>
-              <Switch value={settings.nightMode} onValueChange={toggleNight} trackColor={{ true: colors.amber }} />
+              <Switch value={settings.nightMode} onValueChange={toggleNight} trackColor={{ false: colors.surfaceHi, true: colors.amber }} thumbColor={settings.nightMode ? colors.text : colors.muted} />
             </View>
           ) : null}
         </View>

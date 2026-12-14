@@ -19,10 +19,39 @@ npx eas-cli@latest build --profile development --platform android   # install th
 npx expo start --dev-client
 ```
 
-Backend is optional. Without it everything works locally. To enable friends boards:
-1. Create a Supabase project, enable **Anonymous sign-ins**.
-2. Run `supabase/migrations/0001_init.sql`.
-3. Create `.env` with `EXPO_PUBLIC_SUPABASE_URL=...` and `EXPO_PUBLIC_SUPABASE_ANON_KEY=...`.
+### Local backend
+
+**The backend is off by default.** `npm start` (and the shared APK) run fully offline:
+no Postgres, no network calls, and the Friends tab says the board isn't available.
+Turn it on only when you want to test sync or the board:
+
+```bash
+npm run db:start        # start Postgres/Supabase in Docker
+npm run db:seed         # optional: three sample friends with a week of logs
+npm run start:backend   # Expo with EXPO_PUBLIC_BACKEND=on
+npm run db:stop         # turn the backend off again
+```
+
+`npm run dev:backend` does `db:start` and `start:backend` in one step.
+
+The Supabase stack runs locally in Docker. Copy `.env.example` to `.env`, then replace
+the anon key with the value printed by `npx supabase status -o env`. The URL is
+`http://127.0.0.1:54321` everywhere: on an Android emulator or USB-connected phone,
+`npm run db:android` (`adb reverse tcp:54321 tcp:54321`) forwards that port to the host.
+Avoid `10.0.2.2`: in Expo Go its requests can stall and block sync. Re-run
+`db:android` after an emulator or phone restarts.
+
+```bash
+npm run db:start
+npm run db:reset
+npm run db:test
+npm run db:seed
+npm run db:android   # Android emulator / USB device only
+```
+
+The backend is optional. Unless `EXPO_PUBLIC_BACKEND=on`, logging stays on the device.
+`npm run db:seed` creates three anonymous users, connects their friend graphs, and
+adds a week of sample logs through the same consent and sync RPCs used by the app.
 
 ## Layout
 
@@ -33,7 +62,7 @@ Backend is optional. Without it everything works locally. To enable friends boar
 | `src/data/sync.ts` | Supabase sync over fetch: idempotent `sync_push`, friends board, invite codes, account deletion. No-op until configured. |
 | `src/nightMode/` | Android ongoing notification `[+1 Same] [Undo]`, handled headlessly. Lock screen never shows count/spend. |
 | `src/app/` | Expo Router screens: onboarding (age gate + consent), Tap, Board, You. |
-| `supabase/migrations/` | Postgres schema, RLS, `sync_push` (server recomputes business day, flags >72 h backfill / >12 per hour), `friends_board`, `delete_my_account`. |
+| `supabase/migrations/` | Postgres schema, RLS, `sync_push` (server recomputes business day, flags future logs / logs queued over 72 h later / >12 drinks per hour), `friends_board`, `delete_my_account`. |
 
 ## What the friend test measures
 Every log stores `surface` (`orb` / `notification`) and, for the first orb tap after opening the app,

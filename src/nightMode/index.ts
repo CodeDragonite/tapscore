@@ -2,7 +2,7 @@ import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { AndroidImportance, AndroidNotificationVisibility } from 'expo-notifications';
 import * as TaskManager from 'expo-task-manager';
-import { addLog, getSetting, lastLiveLog, listPresets, setSetting, undoLog } from '../data/db';
+import { addLog, getSetting, lastLiveLogToday, listPresets, setSetting, undoLog } from '../data/db';
 import { syncNow } from '../data/sync';
 
 /**
@@ -43,7 +43,7 @@ export async function handleAction(actionId: string): Promise<void> {
   if (actionId === ACTION_PLUS_ONE) {
     await plusOneSame();
   } else if (actionId === ACTION_UNDO) {
-    const last = await lastLiveLog();
+    const last = await lastLiveLogToday();
     if (last) await undoLog(last.id);
   } else {
     return;
@@ -105,6 +105,25 @@ export async function startNightMode(): Promise<boolean> {
   if (!perm.granted) return false;
   await setupNightModeAsync();
   await setSetting('night_mode', '1');
+  await showNightNotification();
+  return true;
+}
+
+/**
+ * On launch: if Night Mode was left on, re-post the sticky notification (it is lost on
+ * reboot / force-stop). If notification permission was revoked meanwhile, turn the
+ * setting off so the switch never claims a notification that isn't there.
+ * Returns whether Night Mode is actually on.
+ */
+export async function resumeNightMode(): Promise<boolean> {
+  if ((await getSetting('night_mode')) !== '1') return false;
+  if (Platform.OS !== 'android') return false;
+  const perm = await Notifications.getPermissionsAsync();
+  if (!perm.granted) {
+    await setSetting('night_mode', '0');
+    return false;
+  }
+  await setupNightModeAsync();
   await showNightNotification();
   return true;
 }

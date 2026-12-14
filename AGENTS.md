@@ -1,5 +1,13 @@
 This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.
 
+## Start every session here
+
+1. Read `docs/NEXT_RUN.md` (the ordered plan; tick boxes as you finish items) and `docs/STATUS.md` (what's done, decisions, how to run).
+2. If `graphify-out/` exists, query the knowledge graph before reading many files.
+3. Before ending a session, update both docs so the next run can pick up without re-deriving context.
+
+The backend is **off by default** (`EXPO_PUBLIC_BACKEND=on` turns it on). Never make offline mode depend on the network.
+
 ## Expo has changed — do not trust your training data
 
 Expo ships breaking changes every SDK release. APIs you remember are likely renamed, moved, or removed. Before writing any code that touches an Expo, EAS, or React Native API:
@@ -39,3 +47,12 @@ Docs: https://docs.expo.dev/eas/index.md
 - If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
 - Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
 - Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
+
+
+<claude-mem-context>
+# Memory Context
+
+# [tapscore] recent context, 2026-12-13 8:36pm EST
+
+No previous sessions found.
+</claude-mem-context>

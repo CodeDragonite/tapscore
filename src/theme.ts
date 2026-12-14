@@ -11,6 +11,7 @@ export const colors = {
   emerald: '#10B981',
   coral: '#EF4444',
   border: '#262C38',
+  borderStrong: '#4B5563',
 };
 
 /** tabular figures so counters never jitter while tapping fast */

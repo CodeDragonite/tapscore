@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Alert, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getLocales } from 'expo-localization';
+// eslint-disable-next-line import/no-unresolved -- Expo's SDK-matched package is declared in package.json; installation is blocked in the offline workspace.
+import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { ageFromBirthDate, legalDrinkingAge, type CurrencyCode } from '../domain';
 import { getSetting, setSetting } from '../data/db';
 import { setAlias } from '../data/sync';
@@ -11,6 +13,7 @@ import { colors } from '../theme';
 import { BrandMark } from '../components/BrandMark';
 
 const COUNTRIES: { code: string; name: string; currency: CurrencyCode }[] = [
+  { code: 'PA', name: 'Panamá', currency: 'USD' },
   { code: 'MX', name: 'México', currency: 'MXN' },
   { code: 'CO', name: 'Colombia', currency: 'COP' },
   { code: 'CZ', name: 'Česko', currency: 'CZK' },
@@ -22,9 +25,10 @@ const COUNTRIES: { code: string; name: string; currency: CurrencyCode }[] = [
 export default function Onboarding() {
   const insets = useSafeAreaInsets();
   const { updateSetting } = useApp();
-  const region = getLocales()[0]?.regionCode ?? 'MX';
-  const [country, setCountry] = useState(COUNTRIES.some((c) => c.code === region) ? region : 'MX');
-  const [birth, setBirth] = useState('');
+  const region = getLocales()[0]?.regionCode ?? 'PA';
+  const [country, setCountry] = useState(COUNTRIES.some((c) => c.code === region) ? region : 'PA');
+  const [birthDate, setBirthDate] = useState<Date | null>(null);
+  const [datePickerOpen, setDatePickerOpen] = useState(false);
   const [consentLogs, setConsentLogs] = useState(false);
   const [consentTelemetry, setConsentTelemetry] = useState(false);
   const [alias, setAliasText] = useState('');
@@ -36,16 +40,50 @@ export default function Onboarding() {
   }, []);
 
   const minAge = legalDrinkingAge(country);
-  const validDate = /^\d{4}-\d{2}-\d{2}$/.test(birth) && !Number.isNaN(Date.parse(birth));
+  const birth = birthDate ? `${birthDate.getFullYear()}-${String(birthDate.getMonth() + 1).padStart(2, '0')}-${String(birthDate.getDate()).padStart(2, '0')}` : '';
+  const birthLabel = birthDate
+    ? birthDate.toLocaleDateString(getLocales()[0]?.languageTag ?? 'en-US', { year: 'numeric', month: 'long', day: 'numeric' })
+    : 'Choose your date of birth';
+
+  const onDateChange = (_event: unknown, selectedDate?: Date) => {
+    if (selectedDate) {
+      setBirthDate(selectedDate);
+      setError(null);
+    }
+    if (Platform.OS === 'android') setDatePickerOpen(false);
+  };
+
+  const openDatePicker = () => {
+    setError(null);
+    if (Platform.OS === 'android') {
+      DateTimePickerAndroid.open({
+        value: birthDate ?? new Date(new Date().getFullYear() - minAge, 0, 1),
+        mode: 'date',
+        maximumDate: new Date(),
+        minimumDate: new Date(new Date().getFullYear() - 110, 0, 1),
+        onValueChange: onDateChange,
+      });
+    } else {
+      setDatePickerOpen(true);
+    }
+  };
 
   const submit = async () => {
     setError(null);
-    if (!validDate) return setError('Enter your birth date as YYYY-MM-DD.');
+    if (!birthDate) return setError('Choose your birth date.');
     const age = ageFromBirthDate(birth, new Date());
+    if (age === null) return setError('Choose a valid date within the last 110 years.');
     if (age < minAge) {
-      await setSetting('age_blocked', '1'); // hard gate: no retry with a different date on this install
-      setBlocked(true);
-      return setError(`TapScore is only for people ${minAge}+ in this country.`);
+      Alert.alert('Is this date right?', `You entered ${birthLabel}. TapScore is only for people ${minAge}+ in this country.`, [
+        { text: 'Change date', style: 'cancel' },
+        {
+          text: 'Yes, this date is right', style: 'destructive', onPress: async () => {
+            await setSetting('age_blocked', '1'); // permanent block only after the date is confirmed
+            setBlocked(true);
+          },
+        },
+      ]);
+      return;
     }
     if (!consentLogs) return setError('Logging drinks needs your consent — it’s stored to power your counts.');
     const c = COUNTRIES.find((x) => x.code === country)!;
@@ -89,10 +127,24 @@ export default function Onboarding() {
       </View>
 
       <Text style={styles.label}>Birth date ({minAge}+ only)</Text>
-      <TextInput
-        style={styles.input} value={birth} onChangeText={setBirth} placeholder="YYYY-MM-DD"
-        placeholderTextColor={colors.muted} keyboardType="numbers-and-punctuation" maxLength={10}
-      />
+      <Pressable onPress={openDatePicker} style={styles.input} accessibilityRole="button">
+        <Text style={birthDate ? styles.dateValue : styles.datePlaceholder}>{birthLabel}</Text>
+      </Pressable>
+      {Platform.OS === 'ios' && datePickerOpen ? (
+        <View style={styles.datePicker}>
+          <DateTimePicker
+            value={birthDate ?? new Date(new Date().getFullYear() - minAge, 0, 1)}
+            mode="date"
+            display="spinner"
+            maximumDate={new Date()}
+            minimumDate={new Date(new Date().getFullYear() - 110, 0, 1)}
+            onValueChange={onDateChange}
+          />
+          <Pressable onPress={() => setDatePickerOpen(false)} style={styles.dateDone}>
+            <Text style={styles.dateDoneText}>Done</Text>
+          </Pressable>
+        </View>
+      ) : null}
 
       <Text style={styles.label}>Alias for your friends board (optional)</Text>
       <TextInput
@@ -104,11 +156,11 @@ export default function Onboarding() {
         <Text style={styles.consent}>
           I agree TapScore stores my drink logs (they can reveal health-related info). Required.
         </Text>
-        <Switch value={consentLogs} onValueChange={setConsentLogs} trackColor={{ true: colors.amber }} />
+        <Switch value={consentLogs} onValueChange={setConsentLogs} trackColor={{ false: colors.surfaceHi, true: colors.amber }} thumbColor={consentLogs ? colors.text : colors.muted} />
       </View>
       <View style={styles.switchRow}>
         <Text style={styles.consent}>Share anonymized, aggregated usage stats to improve the app. Optional.</Text>
-        <Switch value={consentTelemetry} onValueChange={setConsentTelemetry} trackColor={{ true: colors.amber }} />
+        <Switch value={consentTelemetry} onValueChange={setConsentTelemetry} trackColor={{ false: colors.surfaceHi, true: colors.amber }} thumbColor={consentTelemetry ? colors.text : colors.muted} />
       </View>
 
       {error ? <Text style={styles.error}>{error}</Text> : null}
@@ -126,11 +178,16 @@ const styles = StyleSheet.create({
   sub: { color: colors.muted, textAlign: 'center', marginTop: 6, marginBottom: 12 },
   label: { color: colors.muted, marginTop: 20, marginBottom: 8 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { paddingVertical: 10, paddingHorizontal: 14, borderRadius: 20, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
+  chip: { paddingVertical: 10, paddingHorizontal: 14, borderRadius: 20, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.borderStrong },
   chipOn: { backgroundColor: colors.amber, borderColor: colors.malt },
   chipText: { color: colors.text },
   chipTextOn: { color: colors.onAmber, fontWeight: '700' },
-  input: { backgroundColor: colors.surface, color: colors.text, borderRadius: 12, padding: 14, fontSize: 16, borderWidth: 1, borderColor: colors.border },
+  input: { backgroundColor: colors.surface, color: colors.text, borderRadius: 12, padding: 14, fontSize: 16, borderWidth: 1, borderColor: colors.borderStrong },
+  dateValue: { color: colors.text, fontSize: 16 },
+  datePlaceholder: { color: colors.muted, fontSize: 16 },
+  datePicker: { backgroundColor: colors.surface, borderRadius: 12, marginTop: 8, overflow: 'hidden' },
+  dateDone: { alignItems: 'flex-end', padding: 12 },
+  dateDoneText: { color: colors.amber, fontWeight: '800' },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 18 },
   consent: { color: colors.text, flex: 1, fontSize: 14, lineHeight: 20 },
   error: { color: colors.coral, marginTop: 16 },

@@ -3,7 +3,9 @@ import { FlatList, Modal, Pressable, StyleSheet, Text, View } from 'react-native
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { recentLogs, undoLog } from '../data/db';
 import type { DrinkLog } from '../data/types';
-import { formatMoney } from '../domain';
+import { currencyForCountry, formatMoney } from '../domain';
+import { useApp } from '../state';
+import { deviceLocale } from '../locale';
 import { colors, nums } from '../theme';
 
 interface Props { visible: boolean; onClose: () => void; onChanged: () => void }
@@ -11,6 +13,9 @@ interface Props { visible: boolean; onClose: () => void; onChanged: () => void }
 /** Slide-up history, grouped by business night (05:00 cutoff). */
 export function LogsSheet({ visible, onClose, onChanged }: Props) {
   const insets = useSafeAreaInsets();
+  const { settings } = useApp();
+  const locale = deviceLocale();
+  const countryCurrency = currencyForCountry(settings.country);
   const [logs, setLogs] = useState<DrinkLog[]>([]);
   const load = () => recentLogs(300).then(setLogs).catch(() => setLogs([]));
   useEffect(() => {
@@ -49,7 +54,7 @@ export function LogsSheet({ visible, onClose, onChanged }: Props) {
                       {item.surface === 'notification' ? ' · via Night Mode' : ''}
                     </Text>
                   </View>
-                  <Text style={[styles.price, nums]}>{formatMoney(item.totalPaidMinor, item.currency)}</Text>
+                  <Text style={[styles.price, nums]}>{formatMoney(item.totalPaidMinor, item.currency, locale, countryCurrency)}</Text>
                   <Pressable onPress={() => remove(item.id)} hitSlop={10} accessibilityLabel="Delete log">
                     <Text style={styles.del}>✕</Text>
                   </Pressable>

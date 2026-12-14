@@ -1,0 +1,14 @@
+begin;
+select plan(10);
+select is(tapscore_business_day('2026-12-13T09:59:00Z', 'America/Panama'), date '2026-12-12', 'Panama 04:59 remains prior business day');
+select is(tapscore_business_day('2026-12-13T10:00:00Z', 'America/Panama'), date '2026-12-13', 'Panama 05:00 starts a new business day');
+select is(tapscore_business_day('2026-12-12T08:00:00Z', 'America/Mexico_City'), date '2026-12-11', 'Mexico City 02:00 stays on the prior night');
+select is(tapscore_business_day('2026-12-12T03:59:00Z', 'Europe/Prague'), date '2026-12-11', 'Prague before 05:00 remains previous day');
+select is(tapscore_business_day('2026-12-12T04:00:00Z', 'Europe/Prague'), date '2026-12-12', 'Prague at 05:00 starts new day');
+select is(tapscore_business_day('2026-12-12T06:30:00Z', 'Europe/Madrid'), date '2026-12-12', 'Madrid morning belongs to same business date');
+select is(tapscore_business_day('2026-12-12T06:30:00Z', 'America/Bogota'), date '2026-12-11', 'Bogota early morning belongs to prior night');
+select is(tapscore_business_day('2026-03-29T01:30:00Z', 'Europe/Prague'), date '2026-03-28', 'DST wall clock follows local calendar date');
+select is(tapscore_business_day('2026-12-14T02:00:00Z', 'Europe/Madrid'), date '2026-12-13', 'Madrid Monday before 05:00 remains Sunday night');
+select is(date_trunc('week', tapscore_business_day('2026-12-14T02:00:00Z', 'Europe/Madrid'))::date, date '2026-12-07', 'Sunday night retains the previous Monday week key');
+select * from finish();
+rollback;

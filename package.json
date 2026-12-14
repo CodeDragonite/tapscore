@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "main": "index.ts",
   "dependencies": {
+    "@react-native-community/datetimepicker": "9.2.1",
     "expo": "~58.1.2",
     "expo-constants": "~58.0.16",
     "expo-crypto": "~58.0.9",
@@ -23,16 +24,25 @@
     "@types/react": "~19.3.0",
     "eslint": "^9.0.0",
     "eslint-config-expo": "~58.0.4",
+    "supabase": "^3.6.0",
     "typescript": "~6.0.3"
   },
   "scripts": {
     "start": "expo start",
-    "android": "expo start --android",
-    "ios": "expo start --ios",
+    "start:backend": "EXPO_PUBLIC_BACKEND=on expo start",
+    "dev:backend": "npm run db:start && npm run start:backend",
+    "android": "expo run:android",
+    "ios": "expo run:ios",
     "web": "expo start --web",
     "test": "node --test src/domain/domain.test.ts",
     "typecheck": "tsc --noEmit",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "db:start": "npx supabase start",
+    "db:stop": "npx supabase stop",
+    "db:reset": "npx supabase db reset",
+    "db:test": "npx supabase test db",
+    "db:seed": "node scripts/seed-squad.mjs",
+    "db:android": "ADB=$(command -v adb || echo \"${ANDROID_HOME:-$HOME/Library/Android/sdk}/platform-tools/adb\"); \"$ADB\" reverse tcp:54321 tcp:54321"
   },
   "private": true
 }

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
-import { CURRENCIES, MINOR_UNITS, type CurrencyCode } from '../domain';
+import { CURRENCIES, MINOR_UNITS, parseMoneyInput, type CurrencyCode } from '../domain';
 import { deletePreset, newId, upsertPreset } from '../data/db';
 import type { DrinkFormat, Preset } from '../data/types';
 import { colors } from '../theme';
@@ -36,8 +36,8 @@ function Form({ preset, defaults, onClose, onSaved }: Props) {
   const [venue, setVenue] = useState(preset ? preset.venueName ?? '' : defaults.venueName ?? '');
   const [alcoholFree, setAlcoholFree] = useState(src?.isAlcoholFree ?? false);
 
-  const parsed = Number(price.replace(',', '.'));
-  const valid = name.trim().length > 0 && Number.isFinite(parsed) && parsed >= 0;
+  const parsed = parseMoneyInput(price, currency);
+  const valid = name.trim().length > 0 && parsed !== null;
 
   const save = async () => {
     if (!valid) return;
@@ -46,7 +46,7 @@ function Form({ preset, defaults, onClose, onSaved }: Props) {
       name: name.trim(),
       brandId: preset?.brandId ?? null,
       format,
-      priceMinor: Math.round(parsed * MINOR_UNITS[currency]),
+      priceMinor: parsed!,
       currency,
       venueName: venue.trim() || null,
       isAlcoholFree: alcoholFree,
@@ -90,7 +90,7 @@ function Form({ preset, defaults, onClose, onSaved }: Props) {
           <TextInput style={styles.input} value={venue} onChangeText={setVenue} placeholder="e.g. U Fleků" placeholderTextColor={colors.muted} />
           <View style={styles.switchRow}>
             <Text style={styles.text}>0.0% / non-alcoholic</Text>
-            <Switch value={alcoholFree} onValueChange={setAlcoholFree} trackColor={{ true: colors.emerald }} />
+            <Switch value={alcoholFree} onValueChange={setAlcoholFree} trackColor={{ false: colors.surfaceHi, true: colors.emerald }} thumbColor={alcoholFree ? colors.text : colors.muted} />
           </View>
           <Pressable onPress={save} disabled={!valid} style={[styles.primary, !valid && { opacity: 0.4 }]}>
             <Text style={styles.primaryText}>Save</Text>
@@ -109,7 +109,7 @@ const styles = StyleSheet.create({
   sheet: { maxHeight: '85%', backgroundColor: colors.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20 },
   title: { color: colors.text, fontSize: 20, fontWeight: '800', marginBottom: 8 },
   label: { color: colors.muted, marginTop: 14, marginBottom: 6, fontSize: 13 },
-  input: { backgroundColor: colors.canvasAlt, color: colors.text, borderRadius: 12, padding: 12, fontSize: 16, borderWidth: 1, borderColor: colors.border },
+  input: { backgroundColor: colors.canvasAlt, color: colors.text, borderRadius: 12, padding: 12, fontSize: 16, borderWidth: 1, borderColor: colors.borderStrong },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
   chip: { paddingVertical: 8, paddingHorizontal: 12, borderRadius: 20, backgroundColor: colors.canvasAlt, borderWidth: 1, borderColor: colors.border },
   chipOn: { backgroundColor: colors.amber, borderColor: colors.malt },

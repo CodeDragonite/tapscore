@@ -36,7 +36,8 @@
         {
           "color": "#F59E0B"
         }
-      ]
+      ],
+      "@react-native-community/datetimepicker"
     ],
     "scheme": "tapscore",
     "backgroundColor": "#090A0F",

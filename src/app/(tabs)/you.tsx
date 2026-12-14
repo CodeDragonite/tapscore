@@ -6,13 +6,16 @@ import { useApp } from '../../state';
 import { deleteAllLocalData } from '../../data/db';
 import { deleteAccountRemote, setAlias, syncEnabled } from '../../data/sync';
 import { stopNightMode } from '../../nightMode';
-import { CURRENCIES, MINOR_UNITS, formatMoney, fromUsdCents, toUsdCents } from '../../domain';
+import { CURRENCIES, MINOR_UNITS, currencyForCountry, formatMoney, fromUsdCents, toUsdCents } from '../../domain';
 import { colors } from '../../theme';
+import { deviceLocale } from '../../locale';
 
 export default function You() {
   const insets = useSafeAreaInsets();
-  const { settings, updateSetting, pendingSync, refresh } = useApp();
+  const { settings, updateSetting, pendingSync, refresh, syncStatus } = useApp();
   const cur = settings.displayCurrency;
+  const locale = deviceLocale();
+  const countryCurrency = currencyForCountry(settings.country);
   const limitDisplay = settings.dailyLimitUsdCents == null ? '' :
     String(fromUsdCents(settings.dailyLimitUsdCents, cur) / MINOR_UNITS[cur]);
   const [limit, setLimit] = useState(limitDisplay);
@@ -70,14 +73,16 @@ export default function You() {
         <Text style={styles.label}>Nightly spend limit ({cur}) — header turns amber at 80%, coral when over</Text>
         <TextInput style={styles.input} value={limit} onChangeText={setLimit} onBlur={saveLimit} keyboardType="decimal-pad" placeholder="No limit" placeholderTextColor={colors.muted} />
         {settings.dailyLimitUsdCents != null ? (
-          <Text style={styles.fine}>≈ {formatMoney(settings.dailyLimitUsdCents, 'USD')}</Text>
+          <Text style={styles.fine}>≈ {formatMoney(settings.dailyLimitUsdCents, 'USD', locale, countryCurrency)}</Text>
         ) : null}
       </View>
 
       <View style={styles.card}>
         <Text style={styles.label}>Sync</Text>
         <Text style={styles.text}>
-          {syncEnabled() ? `${pendingSync} log(s) waiting to sync` : 'Backend not configured — everything stays on this phone.'}
+          {syncStatus === 'signed out'
+            ? 'Signed out — sync is paused. Your logs remain on this phone.'
+            : syncEnabled() ? `${pendingSync} log(s) waiting to sync` : 'Offline mode — everything stays on this phone.'}
         </Text>
       </View>
 
@@ -98,9 +103,9 @@ const styles = StyleSheet.create({
   label: { color: colors.muted, fontSize: 13 },
   text: { color: colors.text, fontSize: 14, lineHeight: 20 },
   fine: { color: colors.muted, fontSize: 12 },
-  input: { backgroundColor: colors.canvasAlt, color: colors.text, borderRadius: 10, padding: 12, borderWidth: 1, borderColor: colors.border, fontSize: 16 },
+  input: { backgroundColor: colors.canvasAlt, color: colors.text, borderRadius: 10, padding: 12, borderWidth: 1, borderColor: colors.borderStrong, fontSize: 16 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { paddingVertical: 8, paddingHorizontal: 12, borderRadius: 20, backgroundColor: colors.canvasAlt, borderWidth: 1, borderColor: colors.border },
+  chip: { paddingVertical: 8, paddingHorizontal: 12, borderRadius: 20, backgroundColor: colors.canvasAlt, borderWidth: 1, borderColor: colors.borderStrong },
   chipOn: { backgroundColor: colors.amber, borderColor: colors.malt },
   chipText: { color: colors.text },
   chipTextOn: { color: colors.onAmber, fontWeight: '700' },
