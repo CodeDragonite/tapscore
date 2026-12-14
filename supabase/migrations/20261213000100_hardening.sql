@@ -273,7 +273,9 @@ begin
     begin
       v_id := (r->>'id')::uuid;
       v_at := (r->>'logged_at')::timestamptz;
-      v_queued_at := coalesce((r->>'queued_at')::timestamptz, now());
+      -- queued_at is client-supplied: never let it be in the future (it would widen
+      -- the backdating window); a claimed queue older than 7 days is flagged below.
+      v_queued_at := least(coalesce((r->>'queued_at')::timestamptz, now()), now());
       v_tz := coalesce(nullif(r->>'tz', ''), 'UTC');
       if not exists (select 1 from pg_timezone_names where name = v_tz) then v_tz := 'UTC'; end if;
       v_day := public.tapscore_business_day(v_at, v_tz);
@@ -315,10 +317,11 @@ begin
         r->>'venue_name', v_quantity, (r->>'total_paid_minor')::bigint, r->>'currency_code',
         coalesce(round((((r->>'total_paid_minor')::numeric / v_minor) / nullif(v_rate, 0)) * 100), 0),
         coalesce((r->>'round_size')::int, 1), coalesce((r->>'is_private')::boolean, false), v_at, v_tz,
-        v_day, date_trunc('week', v_day)::date, coalesce(nullif(r->>'surface', ''), 'orb'),
+        v_day, date_trunc('week', v_day)::date, case when r->>'surface' in ('orb', 'notification', 'manual') then r->>'surface' else 'orb' end,
         nullif(r->>'latency_ms', '')::int, v_client_rev, nullif(r->>'deleted_at', '')::timestamptz,
         v_at > now() + interval '5 minutes'
           or v_at < v_queued_at - interval '72 hours'
+          or v_queued_at < now() - interval '7 days' -- max trusted offline window
           or v_recent + v_quantity > 12
       )
       on conflict (id) do update set
