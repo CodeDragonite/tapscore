@@ -15,7 +15,8 @@
 - [ ] `npm run db:start && npm run db:reset && npm run db:test`: pgTAP passes (needs Docker).
 - [ ] `npm run db:seed && npm run start:backend`: the board shows the seeded squad by nights.
 - [ ] Fix the lint warning (an unused eslint-disable directive).
-- [ ] Commit (ask the user first), then open a PR from `feat/panama-hardening` to `main`.
+- [x] Committed as `64a59d0` (2026-12-13).
+- [ ] Push the branch and open a PR from `feat/panama-hardening` to `main` (ask the user first).
 
 ## 2. Needed before a wider beta
 - [ ] **Hosted backend for testers**: a Supabase cloud project, the migrations pushed, and anonymous
