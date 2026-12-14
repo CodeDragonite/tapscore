@@ -79,15 +79,15 @@ select is((select flagged from beer_logs where id = '20000000-0000-4000-8000-000
 
 select is(
   sync_push(jsonb_build_array(jsonb_build_object(
-  'id', '20000000-0000-4000-8000-000000000014', 'preset_name', 'Nacional', 'format', 'bottle',
+  'id', '20000000-0000-4000-8000-000000000099', 'preset_name', 'Nacional', 'format', 'bottle',
   'is_alcohol_free', false, 'quantity_consumed', 1, 'total_paid_minor', 200, 'currency_code', 'USD',
   'round_size', 1, 'is_private', false, 'logged_at', (now() - interval '10 days')::text,
   'queued_at', (now() - interval '10 days' + interval '1 minute')::text,
   'tz', 'America/Panama', 'surface', 'bogus', 'client_rev', 1, 'deleted_at', null
   )))->0->>'status', 'ok', 'stale queue claim is accepted');
-select is((select flagged from beer_logs where id = '20000000-0000-4000-8000-000000000014'), true,
+select is((select flagged from beer_logs where id = '20000000-0000-4000-8000-000000000099'), true,
   'queued_at older than the 7-day offline window is flagged (client cannot backdate freely)');
-select is((select surface from beer_logs where id = '20000000-0000-4000-8000-000000000014'), 'orb',
+select is((select surface from beer_logs where id = '20000000-0000-4000-8000-000000000099'), 'orb',
   'unknown surface is coerced to orb');
 
 select * from finish();

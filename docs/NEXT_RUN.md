@@ -12,7 +12,7 @@
 - [ ] Send `dist/TapScore-1.0.0-offline-2026-12-13.apk` to the product manager (if not sent yet) and get feedback (flash gone? Night Mode? Panama presets?).
 - [ ] On-device check (Pixel 6a emulator): tap ×5 quickly, with no flash and the toast staying
       up; Undo within 4 s; Night Mode switch on, then reboot the emulator, and the notification comes back.
-- [ ] `npm run db:start && npm run db:reset && npm run db:test`: pgTAP passes (needs Docker). Includes the 3 new `sync_push_test.sql` checks for the anti-cheat fix (queued_at clamp, 7-day offline window, surface allowlist), which have never been run.
+- [ ] `npm run db:start && npm run db:reset && npm run db:test`: pgTAP passes (needs Docker). Includes the 3 new `sync_push_test.sql` checks for the anti-cheat fix (queued_at clamp, 7-day offline window, surface allowlist) (passing as of 2026-12-13).
 - [ ] Known limit: a modified client can still backdate logs inside the 7-day offline window, and one `notification` log counts a night. Decide whether that is acceptable for a friends-only board.
 - [ ] `npm run db:seed && npm run start:backend`: the board shows the seeded squad by nights.
 - [ ] Fix the lint warning (an unused eslint-disable directive).

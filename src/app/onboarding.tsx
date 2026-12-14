@@ -3,7 +3,6 @@ import { Alert, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextI
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getLocales } from 'expo-localization';
-// eslint-disable-next-line import/no-unresolved -- Expo's SDK-matched package is declared in package.json; installation is blocked in the offline workspace.
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { ageFromBirthDate, legalDrinkingAge, type CurrencyCode } from '../domain';
 import { getSetting, setSetting } from '../data/db';
