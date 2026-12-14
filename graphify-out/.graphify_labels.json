@@ -1,1 +1,20 @@
-{"0": "App Shell & Onboarding", "1": "Supabase Schema & RLS", "2": "Backend Sync & Opt-in", "3": "Agent Rules & Deferred Work", "4": "Android App Config", "5": "Domain Rules & Tests", "6": "Tap Flash Fix & State", "7": "Local DB & Outbox", "8": "Totals & App Context", "9": "Runtime Dependencies", "10": "npm Scripts", "11": "Lint & Dev Tooling", "12": "Preset Editor & Types", "13": "Package Manifest", "14": "Seed Squad Script", "15": "TypeScript Config", "16": "Preset Persistence", "17": "Expo Router Screens", "18": "SQLite Module", "19": "Task Manager Module", "20": "GateGuard Hooks", "21": "Brands Catalog Table", "22": "Venues Table", "23": "DB Seed", "24": "Board pgTAP Test", "25": "Business Day pgTAP Test", "26": "Security Sync pgTAP Test", "27": "Sync Push pgTAP Test"}
+{
+  "0": "App Shell & Onboarding",
+  "1": "Supabase Schema & RLS",
+  "2": "Backend Sync & Opt-in",
+  "3": "Agent Rules & Deferred Work",
+  "4": "Android App Config",
+  "5": "Domain Rules & Tests",
+  "10": "npm Scripts",
+  "14": "Seed Squad Script",
+  "15": "TypeScript Config",
+  "17": "Expo Router Screens",
+  "20": "GateGuard Hooks",
+  "21": "Brands Catalog Table",
+  "22": "Venues Table",
+  "23": "DB Seed",
+  "24": "Board pgTAP Test",
+  "25": "Business Day pgTAP Test",
+  "26": "Security Sync pgTAP Test",
+  "27": "Sync Push pgTAP Test"
+}
